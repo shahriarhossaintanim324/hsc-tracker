@@ -9,6 +9,8 @@
   <link rel="icon" type="image/png" sizes="48x48" href="icon-48.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#059669">
   <meta property="og:image" content="https://shahriarhossaintanim324.github.io/hsc-tracker/logo-full.png">
   <meta property="og:type" content="website">
   <meta property="og:title" content="HSC Life Countdown & Academic Tracker">
@@ -3020,6 +3022,11 @@
       setCloudStatus('off');
       if (sessionStorage.getItem('hsc_key')) cloudLogin(true);
     });
+      if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+     });
+    }
   </script>
   <section id="seo-info" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 text-sm leading-relaxed text-slate-500 dark:text-slate-400 font-bangla">
     <h2 class="font-semibold text-slate-700 dark:text-slate-200 mb-1">HSC Life Countdown ও Academic Tracker</h2>
