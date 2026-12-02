@@ -195,6 +195,12 @@
           <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-indigo-600"></i>
         </button>
 
+        <!-- Help / Guide Button -->
+        <button onclick="openGuideModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slateDark-800 dark:hover:bg-slateDark-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 transition flex items-center gap-1.5 cursor-pointer" title="How to use / নির্দেশনা">
+          <i data-lucide="circle-help" class="w-4 h-4 text-emerald-500"></i>
+          <span data-i18n="helpBtn" class="hidden sm:inline">নির্দেশনা</span>
+        </button>
+
         <!-- Settings Button -->
         <button onclick="openSettingsModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition flex items-center gap-1.5 cursor-pointer">
           <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
@@ -769,6 +775,120 @@
   </div>
 
   <!-- =========================================================
+       WELCOME / HOW-TO-USE GUIDE MODAL
+       ========================================================= -->
+  <div id="guide-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="bg-white dark:bg-slateDark-900 border border-slate-200 dark:border-slate-700 rounded-3xl max-w-lg w-full p-5 sm:p-7 shadow-2xl my-6 max-h-[92vh] overflow-y-auto relative">
+      <!-- Close X -->
+      <button type="button" onclick="closeGuideModal()" class="absolute top-4 right-4 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slateDark-800 text-slate-500 cursor-pointer" aria-label="Close">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <!-- Header -->
+      <div class="flex items-start gap-3.5 pr-8 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h2 id="guide-modal-title" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="guideTitle">স্বাগতম! কীভাবে ব্যবহার করবেন</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="guideSub">HSC Life Countdown &amp; Academic Tracker — সংক্ষিপ্ত নির্দেশনা</p>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="mt-5 space-y-5 text-sm leading-relaxed">
+        <!-- How to use -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-2.5">
+            <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold">1</span>
+            <span data-i18n="guideHowTitle">কীভাবে ব্যবহার করবেন</span>
+          </h3>
+          <ol class="space-y-2.5 pl-1 text-slate-600 dark:text-slate-300">
+            <li class="flex gap-2.5">
+              <span class="text-emerald-500 font-bold shrink-0">①</span>
+              <span data-i18n="guideStep1">সেটিংস থেকে পরীক্ষার তারিখ, একাডেমিক লক্ষ্য ও বিষয়সমূহ সেট করুন।</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-emerald-500 font-bold shrink-0">②</span>
+              <span data-i18n="guideStep2">লাইফ গ্রিডে আজকের দিনে ক্লিক করে পড়ার সময়, অধ্যায় ও নোট লগ করুন।</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-emerald-500 font-bold shrink-0">③</span>
+              <span data-i18n="guideStep3">Overview পেজে সিলেবাস অগ্রগতি, সাপ্তাহিক চার্ট ও রিভিশন রিমাইন্ডার দেখুন।</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-emerald-500 font-bold shrink-0">④</span>
+              <span data-i18n="guideStep4">ফোকাস টাইমার ও ডায়েরি ব্যবহার করে নিয়মিত অভ্যাস গড়ুন।</span>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Privacy / localStorage -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slateDark-850/80 border border-slate-200 dark:border-slate-800 p-4">
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-2">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
+            <span data-i18n="guidePrivacyTitle">আপনার ডেটা কোথায় থাকে?</span>
+          </h3>
+          <p class="text-slate-600 dark:text-slate-300 text-xs sm:text-sm" data-i18n="guidePrivacyBody">
+            আপনি এখানে যে ডেটা তৈরি বা সেভ করবেন, তা শুধুমাত্র এই ব্রাউজারের localStorage-এ সংরক্ষিত থাকে। অন্য কোনো ব্যবহারকারী তা দেখতে পারে না। ব্রাউজারের ক্যাশ বা সাইট ডেটা মুছে ফেললে সব ডেটা হারিয়ে যেতে পারে — সেটিংস থেকে ব্যাকআপ (JSON) ডাউনলোড করে রাখুন।
+          </p>
+        </div>
+
+        <!-- Cloud note -->
+        <div class="rounded-2xl bg-amber-500/8 border border-amber-500/25 p-4">
+          <h3 class="text-sm font-bold text-amber-800 dark:text-amber-200 flex items-center gap-2 mb-2">
+            <i data-lucide="cloud-off" class="w-4 h-4 text-amber-500"></i>
+            <span data-i18n="guideCloudTitle">ক্লাউড সিঙ্ক সম্পর্কে</span>
+          </h3>
+          <p class="text-slate-600 dark:text-slate-300 text-xs sm:text-sm" data-i18n="guideCloudBody">
+            Google Drive ভিত্তিক ক্লাউড ব্যাকআপ / সিঙ্ক সুবিধাটি শুধুমাত্র অ্যাপের মালিক (Admin) এর নিজস্ব ব্যবহারের জন্য। সাধারণ ভিজিটরদের কোনো ডেটা ক্লাউডে আপলোড বা সিঙ্ক হয় না।
+          </p>
+        </div>
+
+        <!-- Contact -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slateDark-850/80 border border-slate-200 dark:border-slate-800 p-4">
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-3">
+            <i data-lucide="mail" class="w-4 h-4 text-emerald-500"></i>
+            <span data-i18n="guideContactTitle">যোগাযোগ / Contact</span>
+          </h3>
+          <div class="space-y-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+            <div class="flex items-center gap-2.5">
+              <i data-lucide="facebook" class="w-4 h-4 text-blue-500 shrink-0"></i>
+              <a href="https://facebook.com/YOUR_FACEBOOK_USERNAME" target="_blank" rel="noopener" class="text-emerald-600 dark:text-emerald-400 font-medium hover:underline break-all">
+                facebook.com/YOUR_FACEBOOK_USERNAME
+              </a>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <i data-lucide="mail" class="w-4 h-4 text-rose-400 shrink-0"></i>
+              <a href="mailto:YOUR_EMAIL@gmail.com" class="text-emerald-600 dark:text-emerald-400 font-medium hover:underline break-all">
+                YOUR_EMAIL@gmail.com
+              </a>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <i data-lucide="phone" class="w-4 h-4 text-amber-500 shrink-0"></i>
+              <a href="tel:+8801XXXXXXXXX" class="text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
+                01XXXXXXXXX
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer actions -->
+      <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+        <label class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+          <input type="checkbox" id="guide-dont-show" class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+          <span data-i18n="guideDontShow">আর দেখাবেন না</span>
+        </label>
+        <button type="button" onclick="closeGuideModal(true)" class="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span data-i18n="guideGotIt">বুঝেছি, শুরু করি</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
        APPLICATION JAVASCRIPT LOGIC
        ========================================================= -->
   <script>
@@ -780,6 +900,21 @@
         appTitle: "HSC জীবন কাউন্টডাউন",
         coreMotto: "“প্রতিটি অতিবাহিত দিন মানে আমার HSC যাত্রার একটি দিন কমে যাওয়া।”",
         settingsBtn: "সেটিংস",
+        helpBtn: "নির্দেশনা",
+        guideTitle: "স্বাগতম! কীভাবে ব্যবহার করবেন",
+        guideSub: "HSC Life Countdown & Academic Tracker — সংক্ষিপ্ত নির্দেশনা",
+        guideHowTitle: "কীভাবে ব্যবহার করবেন",
+        guideStep1: "সেটিংস থেকে পরীক্ষার তারিখ, একাডেমিক লক্ষ্য ও বিষয়সমূহ সেট করুন।",
+        guideStep2: "লাইফ গ্রিডে আজকের দিনে ক্লিক করে পড়ার সময়, অধ্যায় ও নোট লগ করুন।",
+        guideStep3: "Overview পেজে সিলেবাস অগ্রগতি, সাপ্তাহিক চার্ট ও রিভিশন রিমাইন্ডার দেখুন।",
+        guideStep4: "ফোকাস টাইমার ও ডায়েরি ব্যবহার করে নিয়মিত অভ্যাস গড়ুন।",
+        guidePrivacyTitle: "আপনার ডেটা কোথায় থাকে?",
+        guidePrivacyBody: "আপনি এখানে যে ডেটা তৈরি বা সেভ করবেন, তা শুধুমাত্র এই ব্রাউজারের localStorage-এ সংরক্ষিত থাকে। অন্য কোনো ব্যবহারকারী তা দেখতে পারে না। ব্রাউজারের ক্যাশ বা সাইট ডেটা মুছে ফেললে সব ডেটা হারিয়ে যেতে পারে — সেটিংস থেকে ব্যাকআপ (JSON) ডাউনলোড করে রাখুন।",
+        guideCloudTitle: "ক্লাউড সিঙ্ক সম্পর্কে",
+        guideCloudBody: "Google Drive ভিত্তিক ক্লাউড ব্যাকআপ / সিঙ্ক সুবিধাটি শুধুমাত্র অ্যাপের মালিক (Admin) এর নিজস্ব ব্যবহারের জন্য। সাধারণ ভিজিটরদের কোনো ডেটা ক্লাউডে আপলোড বা সিঙ্ক হয় না।",
+        guideContactTitle: "যোগাযোগ / Contact",
+        guideDontShow: "আর দেখাবেন না",
+        guideGotIt: "বুঝেছি, শুরু করি",
         liveCountdownLabel: "লাইভ HSC পরীক্ষার কাউন্টডাউন",
         examTargetTitle: "লক্ষ্য: HSC বোর্ড পরীক্ষা",
         daysUnit: "দিন",
@@ -861,6 +996,21 @@
         appTitle: "HSC Life Countdown",
         coreMotto: "“Every day that passes is one less day of my HSC journey.”",
         settingsBtn: "Settings",
+        helpBtn: "Help",
+        guideTitle: "Welcome! How to use this app",
+        guideSub: "HSC Life Countdown & Academic Tracker — quick guide",
+        guideHowTitle: "How to use",
+        guideStep1: "Open Settings to set your exam date, academic goals and subjects.",
+        guideStep2: "Click today’s square on the Life Grid to log study time, chapters and notes.",
+        guideStep3: "Use the Overview page for syllabus progress, weekly chart and revision reminders.",
+        guideStep4: "Build a habit with the focus timer and daily journal.",
+        guidePrivacyTitle: "Where is your data stored?",
+        guidePrivacyBody: "Everything you create or save here lives only in this browser’s localStorage. No other user can see it. Clearing browser cache or site data will erase it — download a JSON backup from Settings if you want a copy.",
+        guideCloudTitle: "About cloud sync",
+        guideCloudBody: "The Google Drive cloud backup / sync feature is reserved for the app owner (Admin) only. Regular visitors’ data is never uploaded or synced to the cloud.",
+        guideContactTitle: "Contact",
+        guideDontShow: "Don’t show again",
+        guideGotIt: "Got it, let’s start",
         liveCountdownLabel: "LIVE HSC EXAM COUNTDOWN",
         examTargetTitle: "Target: HSC Board Exam",
         daysUnit: "Days",
@@ -1146,6 +1296,7 @@
       renderAll();
       startLiveCountdown();
       lucide.createIcons();
+      maybeShowGuideOnFirstVisit();
     }
 
     function renderAll() {
@@ -2061,6 +2212,45 @@
         modal.classList.add('hidden');
         modal.classList.remove('flex');
       }
+    }
+
+    // =========================================================
+    // GUIDE / WELCOME MODAL
+    // =========================================================
+    const GUIDE_DISMISS_KEY = 'hsc_guide_dismissed';
+
+    function openGuideModal() {
+      const modal = document.getElementById('guide-modal');
+      if (!modal) return;
+      const cb = document.getElementById('guide-dont-show');
+      if (cb) cb.checked = false;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeGuideModal(permanent) {
+      const modal = document.getElementById('guide-modal');
+      if (!modal) return;
+      const cb = document.getElementById('guide-dont-show');
+      // Persist when checkbox is checked OR when user clicks the main "Got it" button
+      if (permanent === true || (cb && cb.checked)) {
+        try {
+          localStorage.setItem(GUIDE_DISMISS_KEY, '1');
+        } catch (e) {}
+      }
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function maybeShowGuideOnFirstVisit() {
+      try {
+        if (localStorage.getItem(GUIDE_DISMISS_KEY) === '1') return;
+      } catch (e) {
+        return;
+      }
+      // Small delay so the rest of the UI paints first
+      setTimeout(() => openGuideModal(), 600);
     }
 
     function syncRemainingFromExamDate() {
