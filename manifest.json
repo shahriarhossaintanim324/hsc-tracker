@@ -1,6 +1,6 @@
 {
   "name": "HSC Life Countdown & Academic Tracker",
-  "short_name": "HSC Tracker",
+  "short_name": "HSC Life Countdown & Academic Tracker",
   "description": "HSC পরীক্ষার কাউন্টডাউন, সিলেবাস ও রিভিশন ট্র্যাকার",
   "start_url": "./",
   "scope": "./",
