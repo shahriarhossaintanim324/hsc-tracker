@@ -1004,6 +1004,8 @@
     // =========================================================
     // 3. STATE MANAGEMENT & PERSISTENCE
     // =========================================================
+   // 3. STATE MANAGEMENT & PERSISTENCE
+    // =========================================================
     const STORAGE_KEY = 'hsc_life_tracker_v1';
 
     function createDefaultState() {
@@ -1026,10 +1028,10 @@
       const logs = {};
       const sampleDays = [
         { offset: -6, marked: true, subs: { math: { done: true, mins: 120, ch: 'ভেক্টর অনুশীলনী', note: 'ডট ও ক্রস গুণন শেষ' }, phy: { done: true, mins: 90, ch: 'গতিবিদ্যা', note: 'প্রাসের গাণিতিক সমস্যা' } } },
-        { offset: -5, marked: true, subs: { chem: { done: true, mins: 135, ch: 'গুণগত রসায়ন', note: 'কোয়ান্টাম সংখ্যা' }, ict: { done: true, mins: 60, ch: 'সংখ্যা পদ্ধতি', note: 'বাইনারি রূপান্তর' } } },
-        { offset: -4, marked: false, subs: { bio: { done: true, mins: 90, ch: 'কোষ ও এর গঠন', note: 'মাইটোকন্ড্রিয়া চিত্র' } } },
-        { offset: -3, marked: true, subs: { math: { done: true, mins: 150, ch: 'সরলরেখা', note: 'ঢাল ও সমীকরণ' }, phy: { done: true, mins: 120, ch: 'নিউটনিয়ান বলবিদ্যা', note: 'কৌণিক ভরবেগ' }, eng: { done: true, mins: 60, ch: 'Modifiers', note: 'Board questions' } } },
-        { offset: -2, marked: true, subs: { chem: { done: true, mins: 110, ch: 'মৌলের পর্যায়বৃত্ত ধর্ম', note: 'আয়নিকরণ শক্তি' }, ban: { done: true, mins: 60, ch: 'অপরিচিতা', note: 'সৃজনশীল প্রশ্ন' } } },
+        { offset: -5, marked: true, subs: { chem: { done: true, mins: 135, ch: 'গুণগত রসায়ন', note: 'কোয়ান্টাম সংখ্যা' }, ict: { done: true, mins: 60, ch: 'সংখ্যা পদ্ধতি', note: 'বাইনারি রূপান্তর' } } },
+        { offset: -4, marked: false, subs: { bio: { done: true, mins: 90, ch: 'কোষ ও এর গঠন', note: 'মাইটোকন্ড্রিয়া চিত্র' } } },
+        { offset: -3, marked: true, subs: { math: { done: true, mins: 150, ch: 'সরলরেখা', note: 'ঢাল ও সমীকরণ' }, phy: { done: true, mins: 120, ch: 'নিউটনিয়ান বলবিদ্যা', note: 'কৌণিক ভরবেগ' }, eng: { done: true, mins: 60, ch: 'Modifiers', note: 'Board questions' } } },
+        { offset: -2, marked: true, subs: { chem: { done: true, mins: 110, ch: 'মৌলের পর্যায়বৃত্ত ধর্ম', note: 'আয়নিকরণ শক্তি' }, ban: { done: true, mins: 60, ch: 'অপরিচিতা', note: 'সৃজনশীল প্রশ্ন' } } },
         { offset: -1, marked: true, subs: { phy: { done: true, mins: 140, ch: 'কাজ, শক্তি ও ক্ষমতা', note: 'কর্মদক্ষতা ম্যাথ' }, math: { done: true, mins: 130, ch: 'ত্রিকোণমিতি', note: 'সূত্র রিভিশন' }, bio: { done: true, mins: 80, ch: 'কোষ বিভাজন', note: 'মাইটোসিস ধাপসমূহ' } } },
       ];
 
@@ -1059,30 +1061,77 @@
       };
     }
 
+    let storageAvailable = true;
+    let storageWarningShown = false;
+
+    function checkStorageAvailability() {
+      try {
+        const testKey = '__hsc_storage_test__';
+        window.localStorage.setItem(testKey, '1');
+        window.localStorage.removeItem(testKey);
+        storageAvailable = true;
+        return true;
+      } catch (e) {
+        storageAvailable = false;
+        return false;
+      }
+    }
+
+    function notifyStorageBlocked() {
+      if (storageWarningShown) return;
+      storageWarningShown = true;
+      showToast(
+        state && state.lang === 'en'
+          ? 'Browser storage is blocked or private. Your changes may not stay saved after reload.'
+          : 'ব্রাউজারের লোকাল স্টোরেজ ব্লক করা বা প্রাইভেট মোডে আছে। পেজ রিলোড করলে ডেটা সেভ নাও থাকতে পারে।',
+        'warning'
+      );
+    }
+
     let state = loadState();
 
     function loadState() {
+      const canStore = checkStorageAvailability();
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          // Always default selectedDate to current real Today when opening fresh
-          parsed.selectedDate = getLocalTodayStr();
-          if (!parsed.config.dailyGoalHours) {
-            parsed.config.dailyGoalHours = 5;
+        if (canStore) {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.config && parsed.logs) {
+              // Always default selectedDate to current real Today when opening fresh
+              parsed.selectedDate = getLocalTodayStr();
+              if (!parsed.config.dailyGoalHours) {
+                parsed.config.dailyGoalHours = 5;
+              }
+              return parsed;
+            }
           }
-          return parsed;
         }
       } catch (e) {
         console.error('Failed to load state:', e);
       }
-      return createDefaultState();
+
+      const initialState = createDefaultState();
+      if (canStore) {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initialState));
+        } catch (e) {
+          storageAvailable = false;
+        }
+      }
+      return initialState;
     }
 
     function saveState() {
+      if (!checkStorageAvailability()) {
+        notifyStorageBlocked();
+        return;
+      }
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
+        storageAvailable = false;
+        notifyStorageBlocked();
         console.error('Failed to save state:', e);
       }
     }
@@ -1093,6 +1142,7 @@
     function initApp() {
       applyTheme();
       applyLanguage();
+      if (!storageAvailable) notifyStorageBlocked();
       renderAll();
       startLiveCountdown();
       lucide.createIcons();
