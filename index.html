@@ -236,6 +236,7 @@
        ========================================================= -->
   <div id="page-tracker" class="hidden">
   <!-- MAIN CONTAINER -->
+    
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
 
     <!-- Mobile Goal Banner -->
@@ -249,6 +250,49 @@
         <span id="mobile-dream-goal">BUET / সরকারি মেডিকেল</span>
       </div>
     </div>
+    <!-- AI STUDY ASSISTANT & SMART LOG SUGGESTION -->
+    <section id="ai-assistant-section" class="bg-white dark:bg-slateDark-900 rounded-3xl border border-slate-200 dark:border-slate-800/90 p-5 sm:p-6 shadow-xl shadow-slate-900/5 dark:shadow-black/30">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-5 h-5 text-emerald-500"></i>
+            <span>HSC AI স্টাডি অ্যাসিস্ট্যান্ট</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            পড়ার পরামর্শ বা টপিক বুঝুন, অথবা বলুন যেমন: “আজ পদার্থবিজ্ঞান ১ ঘণ্টা ৩০ মিনিট পড়লাম, ভেক্টর”
+          </p>
+        </div>
+        <span id="ai-auth-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slateDark-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
+          এডমিন লগইন প্রয়োজন
+        </span>
+      </div>
+
+      <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+        <input id="ai-prompt-input" type="text"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();askTrackerAi();}"
+          placeholder="প্রশ্ন করুন বা পড়ার লগ বলুন..."
+          class="flex-1 rounded-2xl bg-slate-50 dark:bg-slateDark-850 border border-slate-200 dark:border-slate-700/80 px-4 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
+        <button id="ai-send-btn" type="button" onclick="askTrackerAi()"
+          class="px-5 py-2.5 rounded-2xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition cursor-pointer shrink-0">
+          জিজ্ঞাসা করুন
+        </button>
+      </div>
+
+      <div id="ai-output-box" class="hidden mt-4 rounded-2xl bg-slate-50 dark:bg-slateDark-850/90 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+        <div id="ai-reply-text" class="text-sm leading-relaxed text-slate-800 dark:text-slate-100 whitespace-pre-wrap"></div>
+        <div id="ai-suggestion-box" class="hidden pt-3 border-t border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div id="ai-suggestion-desc" class="text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300"></div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="applyAiSuggestion()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">
+              লগে যুক্ত করুন
+            </button>
+            <button type="button" onclick="dismissAiSuggestion()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slateDark-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+              বাতিল
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- =========================================================
          SECTION 1: HSC LIFE COUNTDOWN & GITHUB-STYLE LIFE GRID
@@ -3216,6 +3260,112 @@
       if (!out.ok) throw new Error(out.error || 'request_failed');
       return out;
     }
+      let pendingAiSuggestion = null;
+
+    function updateAiBadge() {
+      const badge = document.getElementById('ai-auth-badge');
+      if (!badge) return;
+      badge.textContent = CLOUD.enabled ? 'AI প্রস্তুত ✓' : 'এডমিন লগইন প্রয়োজন';
+    }
+
+    function buildAiContext() {
+      const todayStr = getLocalTodayStr();
+      const subjects = (state.config.subjects || []).map(s => ({
+        id: s.id,
+        name: s.name,
+        completedChapters: s.completedChapters,
+        totalChapters: s.totalChapters,
+        todayMins: (state.logs[todayStr] && state.logs[todayStr].subjects && state.logs[todayStr].subjects[s.id] && state.logs[todayStr].subjects[s.id].mins) || 0
+      }));
+      return {
+        today: todayStr,
+        selectedDate: state.selectedDate,
+        dailyGoalHours: state.config.dailyGoalHours,
+        subjects
+      };
+    }
+
+    async function askTrackerAi() {
+      if (!CLOUD.enabled || !CLOUD.token) {
+        showToast('আগে এডমিন লগইন করুন।', 'warning');
+        return;
+      }
+      const input = document.getElementById('ai-prompt-input');
+      const btn = document.getElementById('ai-send-btn');
+      const box = document.getElementById('ai-output-box');
+      const replyEl = document.getElementById('ai-reply-text');
+      const prompt = (input.value || '').trim();
+      if (!prompt) return;
+
+      btn.disabled = true;
+      btn.textContent = 'ভাবছে...';
+      box.classList.remove('hidden');
+      replyEl.textContent = 'উত্তর তৈরি হচ্ছে...';
+      dismissAiSuggestion();
+
+      try {
+        const res = await fetch(CLOUD_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'ask_ai',
+            token: CLOUD.token,
+            prompt: prompt,
+            context: buildAiContext()
+          })
+        });
+        const out = await res.json();
+        if (!out.ok) throw new Error(out.error || 'ai_failed');
+
+        replyEl.textContent = out.reply;
+        if (out.suggestion && out.suggestion.type === 'add_study_log') {
+          const mins = Math.max(1, Math.min(720, parseInt(out.suggestion.minutes, 10) || 0));
+          const matchedSub =
+            (state.config.subjects || []).find(s => s.id === out.suggestion.subjectId) ||
+            (state.config.subjects || []).find(s =>
+              s.name.toLowerCase().includes(String(out.suggestion.subjectId || '').toLowerCase())
+            ) ||
+            (state.config.subjects && state.config.subjects[0]);
+
+          if (matchedSub && mins > 0) {
+            pendingAiSuggestion = {
+              subId: matchedSub.id,
+              subName: matchedSub.name,
+              mins: mins,
+              chapter: String(out.suggestion.chapter || '').trim(),
+              note: String(out.suggestion.note || '').trim()
+            };
+            document.getElementById('ai-suggestion-desc').textContent =
+              `প্রস্তাবিত লগ: ${matchedSub.name} — +${mins} মিনিট${pendingAiSuggestion.chapter ? ' (' + pendingAiSuggestion.chapter + ')' : ''}`;
+            document.getElementById('ai-suggestion-box').classList.remove('hidden');
+          }
+        }
+        input.value = '';
+      } catch (e) {
+        replyEl.textContent = 'AI উত্তর আনতে সমস্যা হয়েছে (' + e.message + ')।';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'জিজ্ঞাসা করুন';
+      }
+    }
+
+    function applyAiSuggestion() {
+      if (!pendingAiSuggestion) return;
+      const { subId, mins, chapter, note } = pendingAiSuggestion;
+      const dayLog = ensureDayLog(state.selectedDate);
+      if (!dayLog.subjects[subId]) dayLog.subjects[subId] = { done: false, mins: 0, ch: '', note: '' };
+      if (chapter) dayLog.subjects[subId].ch = chapter;
+      if (note) dayLog.subjects[subId].note = note;
+      adjustSubjectMinutes(subId, mins);
+      dismissAiSuggestion();
+      showToast('পড়ার লগ আপডেট ও Drive-এ সিঙ্ক হচ্ছে!', 'success');
+    }
+
+    function dismissAiSuggestion() {
+      pendingAiSuggestion = null;
+      const sBox = document.getElementById('ai-suggestion-box');
+      if (sBox) sBox.classList.add('hidden');
+    }
 
     function setCloudStatus(kind) {
       let el = document.getElementById('cloud-status');
@@ -3244,6 +3394,7 @@
       };
       el.textContent = map[kind] || '';
       document.getElementById('cloud-btn').textContent = CLOUD.enabled ? (bn ? 'লগআউট' : 'Log out') : (bn ? 'এডমিন লগইন' : 'Admin Login');
+      updateAiBadge();
     }
 
     const __localSaveState = saveState; // wrap, not edit
