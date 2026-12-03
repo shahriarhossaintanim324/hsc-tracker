@@ -3161,21 +3161,60 @@
     }
 
     // =========================================================
-    // 12. DRIVE SYNC via fetch() — owner login (additive)
-    // Visitors: app works locally. Owner: logs in with OWNER_KEY to sync with Drive.
+    // 12. DRIVE SYNC via fetch() — owner login (persistent token)
+    // Visitors: app works locally. Owner: logs in once; token persists in localStorage.
     // =========================================================
     const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbz_owHWPwgQy-XrPI5nozgsxTPOYlxXSDMZ3eqTGsFFXoyU3tZYQTZjHTDYIgwxbFv_-w/exec';
-    const CLOUD = { enabled: false, loaded: false, timer: null, saving: false, dirty: false, key: null };
+    const ADMIN_SESSION_STORAGE_KEY = 'hsc_admin_session_v1';
+    const CLOUD = { enabled: false, loaded: false, timer: null, saving: false, dirty: false, token: null };
 
-    async function cloudCall(action, data) {
+    function getSavedAdminToken() {
+      try {
+        const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.token) return null;
+        if (parsed.expiresAt && Date.now() > Number(parsed.expiresAt)) {
+          localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+          return null;
+        }
+        return parsed.token;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveAdminToken(token, expiresAt) {
+      try {
+        localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify({
+          token: token,
+          expiresAt: expiresAt || (Date.now() + 7 * 24 * 60 * 60 * 1000)
+        }));
+      } catch (e) {}
+    }
+
+    function clearAdminToken() {
+      try {
+        localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+      } catch (e) {}
+    }
+
+    async function cloudCall(action, data, loginKey) {
+      const payload = { action: action };
+      if (action === 'login') {
+        payload.key = loginKey;
+      } else {
+        payload.token = CLOUD.token;
+        if (data !== undefined) payload.data = data;
+      }
       const res = await fetch(CLOUD_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight
-        body: JSON.stringify({ action, key: CLOUD.key, data })
+        body: JSON.stringify(payload)
       });
       const out = await res.json();
       if (!out.ok) throw new Error(out.error || 'request_failed');
-      return out.data;
+      return out;
     }
 
     function setCloudStatus(kind) {
@@ -3200,7 +3239,7 @@
         saving: bn ? 'Drive-এ সংরক্ষণ হচ্ছে…' : 'Saving to Drive…',
         saved: bn ? 'Drive-এ সংরক্ষিত ✓' : 'Saved to Drive ✓',
         error: bn ? 'সংরক্ষণ ব্যর্থ — আবার চেষ্টা হবে' : 'Save failed — will retry',
-        badkey: bn ? 'কী ভুল' : 'Wrong key',
+        badkey: bn ? 'ভুল পাসওয়ার্ড' : 'Wrong Password',
         loadfail: bn ? 'Drive থেকে লোড ব্যর্থ (Drive-এর ডেটা অক্ষত আছে)' : 'Could not load from Drive (Drive data untouched)'
       };
       el.textContent = map[kind] || '';
@@ -3225,6 +3264,12 @@
         await cloudCall('save', JSON.stringify(state));
         setCloudStatus(CLOUD.dirty ? 'pending' : 'saved');
       } catch (e) {
+        if (e.message === 'unauthorized') {
+          CLOUD.enabled = false; CLOUD.loaded = false; CLOUD.token = null;
+          clearAdminToken();
+          setCloudStatus('off');
+          return;
+        }
         CLOUD.dirty = true; setCloudStatus('error');
         CLOUD.timer = setTimeout(cloudPush, 10000);
       } finally { CLOUD.saving = false; }
@@ -3232,36 +3277,58 @@
 
     async function cloudLogin(silent) {
       if (!CLOUD_URL || CLOUD_URL.startsWith('PASTE')) { if (!silent) alert('CLOUD_URL সেট করা হয়নি / CLOUD_URL not set'); return; }
-      const key = silent ? sessionStorage.getItem('hsc_key') : prompt(state.lang === 'bn' ? 'পাসওয়ার্ড দিন :' : 'Enter password :');
-      if (!key) return;
-      CLOUD.key = key; setCloudStatus('loading');
+      setCloudStatus('loading');
       try {
-        const raw = await cloudCall('load');
-        sessionStorage.setItem('hsc_key', key);
+        let token = silent ? getSavedAdminToken() : null;
+        if (!token) {
+          if (silent) { setCloudStatus('off'); return; }
+          const key = prompt(state.lang === 'bn' ? 'পাসওয়ার্ড দিন :' : 'Enter password :');
+          if (!key) { setCloudStatus('off'); return; }
+          const loginRes = await cloudCall('login', undefined, key);
+          token = loginRes.token;
+          saveAdminToken(token, loginRes.expiresAt);
+        }
+
+        CLOUD.token = token;
+        const loadRes = await cloudCall('load');
+        const raw = loadRes.data;
         CLOUD.enabled = true;
+
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.config && parsed.logs) {
             parsed.selectedDate = getLocalTodayStr();
             state = parsed; __localSaveState();
-            if (!sessionStorage.getItem('hsc_reloaded')) { sessionStorage.setItem('hsc_reloaded', '1'); location.reload(); return; }
             renderAll();
           }
         }
         CLOUD.loaded = true;
         if (!raw) cloudScheduleSave(); else setCloudStatus('saved'); // first login: upload current data
       } catch (e) {
-        CLOUD.key = null; CLOUD.enabled = false; sessionStorage.removeItem('hsc_key');
-        setCloudStatus(e.message === 'unauthorized' ? 'badkey' : 'loadfail');
+        CLOUD.token = null; CLOUD.enabled = false; CLOUD.loaded = false;
+        if (e.message === 'unauthorized') clearAdminToken();
+        setCloudStatus(e.message === 'unauthorized' ? (silent ? 'off' : 'badkey') : 'loadfail');
       }
     }
 
-    function cloudToggleLogin() {
+    async function cloudToggleLogin() {
       if (CLOUD.enabled) {
-        CLOUD.enabled = false; CLOUD.loaded = false; CLOUD.key = null;
-        sessionStorage.removeItem('hsc_key'); sessionStorage.removeItem('hsc_reloaded');
+        const oldToken = CLOUD.token;
+        CLOUD.enabled = false; CLOUD.loaded = false; CLOUD.token = null;
+        clearAdminToken();
         setCloudStatus('off');
-      } else cloudLogin(false);
+        if (oldToken) {
+          try {
+            await fetch(CLOUD_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'logout', token: oldToken })
+            });
+          } catch (e) {}
+        }
+      } else {
+        cloudLogin(false);
+      }
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -3272,12 +3339,12 @@
     window.addEventListener('DOMContentLoaded', () => {
       initApp();
       setCloudStatus('off');
-      if (sessionStorage.getItem('hsc_key')) cloudLogin(true);
+      if (getSavedAdminToken()) cloudLogin(true);
     });
-      if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-     });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   </script>
   <section id="seo-info" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 text-sm leading-relaxed text-slate-500 dark:text-slate-400 font-bangla">
