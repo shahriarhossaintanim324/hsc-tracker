@@ -3188,7 +3188,7 @@
       try {
         localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify({
           token: token,
-          expiresAt: expiresAt || (Date.now() + 7 * 24 * 60 * 60 * 1000)
+          expiresAt: expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000)
         }));
       } catch (e) {}
     }
