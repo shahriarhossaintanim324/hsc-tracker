@@ -39,6 +39,18 @@
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']]
+    },
+    options: {
+      skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+    }
+  };
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 
   <script>
     tailwind.config = {
@@ -3318,6 +3330,9 @@
         if (!out.ok) throw new Error(out.error || 'ai_failed');
 
         replyEl.textContent = out.reply;
+        if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+        window.MathJax.typesetPromise([replyEl]).catch(() => {});
+          }
         if (out.suggestion && out.suggestion.type === 'add_study_log') {
           const mins = Math.max(1, Math.min(720, parseInt(out.suggestion.minutes, 10) || 0));
           const matchedSub =
@@ -3340,9 +3355,14 @@
             document.getElementById('ai-suggestion-box').classList.remove('hidden');
           }
         }
-        input.value = '';
+       input.value = '';
       } catch (e) {
-        replyEl.textContent = 'AI উত্তর আনতে সমস্যা হয়েছে (' + e.message + ')।';
+        const errMsg = String(e && e.message ? e.message : e);
+        if (errMsg.includes('429') || errMsg.toLowerCase().includes('quota') || errMsg.includes('লিমিট')) {
+          replyEl.textContent = 'ফ্রি ব্যবহারের লিমিট শেষ হয়ে গেছে। কিছুক্ষণ পর বা রিসেট হওয়ার পর আবার চেষ্টা করুন।';
+        } else {
+          replyEl.textContent = 'AI উত্তর আনতে সমস্যা হয়েছে (' + errMsg + ')।';
+        }
       } finally {
         btn.disabled = false;
         btn.textContent = 'জিজ্ঞাসা করুন';
