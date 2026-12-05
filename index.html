@@ -3215,7 +3215,6 @@
         </div>
         <p class="mt-4 text-xs text-slate-400 dark:text-slate-500">${escapeHtml(t.rvHow)}</p>`, ovAnimate);
     }
-
     // =========================================================
     // 12. DRIVE SYNC via fetch() — owner login (persistent token)
     // Visitors: app works locally. Owner: logs in once; token persists in localStorage.
@@ -3254,7 +3253,7 @@
     }
 
     function getCustomUserName() {
-      const custom = state && state.config && typeof state.config.displayName === 'string'
+      const custom = (typeof state !== 'undefined' && state && state.config && typeof state.config.displayName === 'string')
         ? state.config.displayName.trim()
         : '';
       return custom;
@@ -3264,26 +3263,52 @@
       const custom = getCustomUserName();
       if (custom) return custom;
       if (!userId) return '';
-      if (userId === 'owner') return state.lang === 'bn' ? 'এডমিন (owner)' : 'Admin (owner)';
+      const isBn = (typeof state !== 'undefined' && state && state.lang) ? (state.lang === 'bn') : true;
+      if (userId === 'owner') return isBn ? 'এডমিন (owner)' : 'Admin (owner)';
       const m = /^friend_(\d+)$/i.exec(String(userId));
       if (m) {
-        return state.lang === 'bn' ? `বন্ধু ${toLocalizedNum(m[1])} (${userId})` : `Friend ${m[1]} (${userId})`;
+        const num = (typeof toLocalizedNum === 'function' && isBn) ? toLocalizedNum(m[1]) : m[1];
+        return isBn ? `বন্ধু ${num} (${userId})` : `Friend ${num} (${userId})`;
       }
       return String(userId);
     }
 
+    function ensureUserNameButton() {
+      const isBn = (typeof state !== 'undefined' && state && state.lang) ? (state.lang === 'bn') : true;
+      let nameBtn = document.getElementById('cloud-name-btn');
+      if (!nameBtn) {
+        const cloudBtn = document.getElementById('cloud-btn');
+        const nav = (cloudBtn && cloudBtn.parentElement) || document.getElementById('page-nav');
+        if (!nav) return;
+        nameBtn = document.createElement('button');
+        nameBtn.id = 'cloud-name-btn';
+        nameBtn.type = 'button';
+        nameBtn.onclick = setCustomUserName;
+        nameBtn.className = 'text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer';
+        if (cloudBtn && cloudBtn.nextSibling) {
+          nav.insertBefore(nameBtn, cloudBtn.nextSibling);
+        } else {
+          nav.appendChild(nameBtn);
+        }
+      }
+      nameBtn.textContent = isBn ? 'নাম সেট করুন' : 'Set name';
+    }
+
     function setCustomUserName() {
+      const isBn = (typeof state !== 'undefined' && state && state.lang) ? (state.lang === 'bn') : true;
       const current = getCustomUserName() || formatActiveUserLabel(CLOUD.userId || getSavedUserId());
       const nextName = prompt(
-        state.lang === 'bn'
+        isBn
           ? 'আপনার ইউজারনেম / নাম লিখুন (যা অ্যাপে দেখানো হবে):'
           : 'Enter your username / display name:',
         current
       );
       if (nextName === null) return;
+      if (typeof state === 'undefined' || !state) return;
       if (!state.config) state.config = {};
       state.config.displayName = nextName.trim();
-      saveState();
+      if (typeof saveState === 'function') saveState();
+      ensureUserNameButton();
       if (typeof setCloudStatus === 'function') {
         setCloudStatus(CLOUD.enabled ? 'saved' : 'off');
       }
@@ -3292,11 +3317,17 @@
       }
       if (typeof showToast === 'function') {
         showToast(
-          state.lang === 'bn'
-            ? (state.config.displayName ? `নাম "${state.config.displayName}" সেট হয়েছে!` : 'ডিফল্ট নাম চালু হয়েছে।')
+          isBn
+            ? (state.config.displayName ? `নাম "${state.config.displayName}" সেট হয়েছে!` : 'ডিফল্ট নাম চালু হয়েছে।')
             : (state.config.displayName ? `Username set to "${state.config.displayName}"!` : 'Default name restored.'),
           'success'
         );
+      }
+    }
+
+    function promptUserNameIfMissing() {
+      if (!getCustomUserName()) {
+        setCustomUserName();
       }
     }
 
@@ -3339,9 +3370,10 @@
       return out;
     }
 
-      let pendingAiSuggestion = null;
-    
-      function updateAiBadge() {   
+    let pendingAiSuggestion = null;
+
+    function updateAiBadge() {
+      ensureUserNameButton();
       const badge = document.getElementById('ai-auth-badge');
       if (!badge) return;
       const uid = CLOUD.userId || getSavedUserId();
@@ -3560,20 +3592,56 @@ async function askTrackerAi() {
       } finally { CLOUD.saving = false; }
     }
 
-    async function cloudLogin(silent) {
+        async function cloudLogin(silent) {
       if (!CLOUD_URL || CLOUD_URL.startsWith('PASTE')) { if (!silent) alert('CLOUD_URL সেট করা হয়নি / CLOUD_URL not set'); return; }
       setCloudStatus('loading');
       try {
         let token = silent ? getSavedAdminToken() : null;
+        let resolvedUserId = silent ? getSavedUserId() : null;
+
         if (!token) {
           if (silent) { setCloudStatus('off'); return; }
-          const key = prompt(state.lang === 'bn' ? 'পাসওয়ার্ড দিন :' : 'Enter password :');
+          const key = prompt(state.lang === 'bn' ? 'পাসওয়ার্ড দিন :' : 'Enter password :');
           if (!key) { setCloudStatus('off'); return; }
           const loginRes = await cloudCall('login', undefined, key);
           token = loginRes.token;
-          saveAdminToken(token, loginRes.expiresAt);
+          resolvedUserId = loginRes.userId || null;
+          saveAdminToken(token, loginRes.expiresAt, resolvedUserId);
         }
 
+        CLOUD.token = token;
+        const loadRes = await cloudCall('load');
+        resolvedUserId = loadRes.userId || resolvedUserId || 'owner';
+        CLOUD.userId = resolvedUserId;
+        saveAdminToken(token, undefined, resolvedUserId);
+
+        const raw = loadRes.data;
+        CLOUD.enabled = true;
+
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.config && parsed.logs) {
+            parsed.selectedDate = getLocalTodayStr();
+            state = parsed;
+            __localSaveState();
+            renderAll();
+          }
+        }
+        CLOUD.loaded = true;
+        if (!raw) cloudScheduleSave(); else setCloudStatus('saved');
+
+        if (!silent && typeof promptUserNameIfMissing === 'function') {
+          promptUserNameIfMissing();
+        }
+      } catch (e) {
+        CLOUD.token = null;
+        CLOUD.userId = null;
+        CLOUD.enabled = false;
+        CLOUD.loaded = false;
+        if (e.message === 'unauthorized') clearAdminToken();
+        setCloudStatus(e.message === 'unauthorized' ? (silent ? 'off' : 'badkey') : 'loadfail');
+      }
+    }
         CLOUD.token = token;
         const loadRes = await cloudCall('load');
         const raw = loadRes.data;
