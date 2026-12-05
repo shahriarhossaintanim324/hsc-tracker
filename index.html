@@ -3280,94 +3280,123 @@
       badge.textContent = CLOUD.enabled ? 'AI প্রস্তুত ✓' : 'এডমিন লগইন প্রয়োজন';
     }
 
-    function buildAiContext() {
-      const todayStr = getLocalTodayStr();
-      const subjects = (state.config.subjects || []).map(s => ({
-        id: s.id,
-        name: s.name,
-        completedChapters: s.completedChapters,
-        totalChapters: s.totalChapters,
-        todayMins: (state.logs[todayStr] && state.logs[todayStr].subjects && state.logs[todayStr].subjects[s.id] && state.logs[todayStr].subjects[s.id].mins) || 0
-      }));
-      return {
-        today: todayStr,
-        selectedDate: state.selectedDate,
-        dailyGoalHours: state.config.dailyGoalHours,
-        subjects
-      };
+   function buildAiContext() {
+  const inputEl = document.getElementById('ai-prompt-input');
+  const promptText = inputEl ? String(inputEl.value || '') : '';
+
+  const needsStudySummary = /(পড়া|পড়লাম|রুটিন|সাজেশন|পরামর্শ|রিপোর্ট|হিসাব|মাস|সপ্তাহ|আজ|টার্গেট|অধ্যায়|কোন বিষয়|কতক্ষণ|study|plan|progress|suggest|weak|subject)/i.test(promptText);
+
+  const subjects = (state.config && Array.isArray(state.config.subjects)) ? state.config.subjects : [];
+  const subListText = subjects.map(s => `${s.id}:${s.name}`).join(', ');
+
+  if (!needsStudySummary) {
+    return `Subjects: [${subListText}]`;
+  }
+
+  const logs = Array.isArray(state.logs) ? state.logs : [];
+  const subMap = Object.fromEntries(subjects.map(s => [s.id, s.name]));
+
+  const today = new Date().toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  const subStats = {};
+
+  subjects.forEach(s => {
+    subStats[s.name] = { today: 0, month: 0, lastCh: '' };
+  });
+
+  logs.forEach(l => {
+    const d = String(l.date || l.createdAt || '').slice(0, 10);
+    const m = Number(l.minutes || l.mins || 0);
+    const name = subMap[l.subjectId] || l.subjectId || 'Other';
+    if (!subStats[name]) subStats[name] = { today: 0, month: 0, lastCh: '' };
+
+    if (d === today) subStats[name].today += m;
+    if (d.startsWith(month)) {
+      subStats[name].month += m;
+      if (l.chapter) subStats[name].lastCh = l.chapter;
+    }
+  });
+
+  const statsLines = Object.entries(subStats).map(([sub, st]) =>
+    `${sub}: আজ ${st.today}মি, মাস ${st.month}মি${st.lastCh ? ` (শেষ: ${st.lastCh})` : ''}`
+  );
+
+  return `Subjects: [${subListText}]\nDate: ${today}\nStudy Summary: ${statsLines.join(' | ')}`;
+}
+
+async function askTrackerAi() {
+  if (!CLOUD.enabled || !CLOUD.token) {
+    showToast('আগে এডমিন লগইন করুন।', 'warning');
+    return;
+  }
+  const input = document.getElementById('ai-prompt-input');
+  const btn = document.getElementById('ai-send-btn');
+  const box = document.getElementById('ai-output-box');
+  const replyEl = document.getElementById('ai-reply-text');
+  const prompt = (input.value || '').trim();
+  if (!prompt) return;
+
+  btn.disabled = true;
+  btn.textContent = 'ভাবছে...';
+  box.classList.remove('hidden');
+  replyEl.textContent = 'উত্তর তৈরি হচ্ছে...';
+  dismissAiSuggestion();
+
+  try {
+    const res = await fetch(CLOUD_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'ask_ai',
+        token: CLOUD.token,
+        prompt: prompt,
+        context: buildAiContext()
+      })
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || 'ai_failed');
+
+    replyEl.textContent = out.reply;
+    if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+      window.MathJax.typesetPromise([replyEl]).catch(() => {});
     }
 
-    async function askTrackerAi() {
-      if (!CLOUD.enabled || !CLOUD.token) {
-        showToast('আগে এডমিন লগইন করুন।', 'warning');
-        return;
-      }
-      const input = document.getElementById('ai-prompt-input');
-      const btn = document.getElementById('ai-send-btn');
-      const box = document.getElementById('ai-output-box');
-      const replyEl = document.getElementById('ai-reply-text');
-      const prompt = (input.value || '').trim();
-      if (!prompt) return;
+    if (out.suggestion && out.suggestion.type === 'add_study_log') {
+      const mins = Math.max(1, Math.min(720, parseInt(out.suggestion.minutes, 10) || 0));
+      const matchedSub =
+        (state.config.subjects || []).find(s => s.id === out.suggestion.subjectId) ||
+        (state.config.subjects || []).find(s =>
+          s.name.toLowerCase().includes(String(out.suggestion.subjectId || '').toLowerCase())
+        ) ||
+        (state.config.subjects && state.config.subjects[0]);
 
-      btn.disabled = true;
-      btn.textContent = 'ভাবছে...';
-      box.classList.remove('hidden');
-      replyEl.textContent = 'উত্তর তৈরি হচ্ছে...';
-      dismissAiSuggestion();
-
-      try {
-        const res = await fetch(CLOUD_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'ask_ai',
-            token: CLOUD.token,
-            prompt: prompt,
-            context: buildAiContext()
-          })
-        });
-        const out = await res.json();
-        if (!out.ok) throw new Error(out.error || 'ai_failed');
-
-        replyEl.textContent = out.reply;
-        if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
-        window.MathJax.typesetPromise([replyEl]).catch(() => {});
-          }
-        if (out.suggestion && out.suggestion.type === 'add_study_log') {
-          const mins = Math.max(1, Math.min(720, parseInt(out.suggestion.minutes, 10) || 0));
-          const matchedSub =
-            (state.config.subjects || []).find(s => s.id === out.suggestion.subjectId) ||
-            (state.config.subjects || []).find(s =>
-              s.name.toLowerCase().includes(String(out.suggestion.subjectId || '').toLowerCase())
-            ) ||
-            (state.config.subjects && state.config.subjects[0]);
-
-          if (matchedSub && mins > 0) {
-            pendingAiSuggestion = {
-              subId: matchedSub.id,
-              subName: matchedSub.name,
-              mins: mins,
-              chapter: String(out.suggestion.chapter || '').trim(),
-              note: String(out.suggestion.note || '').trim()
-            };
-            document.getElementById('ai-suggestion-desc').textContent =
-              `প্রস্তাবিত লগ: ${matchedSub.name} — +${mins} মিনিট${pendingAiSuggestion.chapter ? ' (' + pendingAiSuggestion.chapter + ')' : ''}`;
-            document.getElementById('ai-suggestion-box').classList.remove('hidden');
-          }
-        }
-       input.value = '';
-      } catch (e) {
-        const errMsg = String(e && e.message ? e.message : e);
-        if (errMsg.includes('429') || errMsg.toLowerCase().includes('quota') || errMsg.includes('লিমিট')) {
-          replyEl.textContent = 'ফ্রি ব্যবহারের লিমিট শেষ হয়ে গেছে। কিছুক্ষণ পর বা রিসেট হওয়ার পর আবার চেষ্টা করুন।';
-        } else {
-          replyEl.textContent = 'AI উত্তর আনতে সমস্যা হয়েছে (' + errMsg + ')।';
-        }
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'জিজ্ঞাসা করুন';
+      if (matchedSub && mins > 0) {
+        pendingAiSuggestion = {
+          subId: matchedSub.id,
+          subName: matchedSub.name,
+          mins: mins,
+          chapter: String(out.suggestion.chapter || '').trim(),
+          note: String(out.suggestion.note || '').trim()
+        };
+        document.getElementById('ai-suggestion-desc').textContent =
+          `প্রস্তাবিত লগ: ${matchedSub.name} — +${mins} মিনিট${pendingAiSuggestion.chapter ? ' (' + pendingAiSuggestion.chapter + ')' : ''}`;
+        document.getElementById('ai-suggestion-box').classList.remove('hidden');
       }
     }
+
+    input.value = '';
+  } catch (e) {
+    const errMsg = String(e && e.message ? e.message : e);
+    if (errMsg.includes('429') || errMsg.toLowerCase().includes('quota') || errMsg.includes('লিমিট')) {
+      replyEl.textContent = 'ফ্রি ব্যবহারের লিমিট শেষ হয়ে গেছে। কিছুক্ষণ পর বা রিসেট হওয়ার পর আবার চেষ্টা করুন।';
+    } else {
+      replyEl.textContent = 'AI উত্তর আনতে সমস্যা হয়েছে (' + errMsg + ')।';
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'জিজ্ঞাসা করুন';
+  }
+}
 
     function applyAiSuggestion() {
       if (!pendingAiSuggestion) return;
