@@ -3215,7 +3215,7 @@
         </div>
         <p class="mt-4 text-xs text-slate-400 dark:text-slate-500">${escapeHtml(t.rvHow)}</p>`, ovAnimate);
     }
-    // =========================================================
+   // =========================================================
     // 12. DRIVE SYNC via fetch() — owner login (persistent token)
     // Visitors: app works locally. Owner: logs in once; token persists in localStorage.
     // =========================================================
@@ -3384,136 +3384,137 @@
         badge.textContent = 'এডমিন লগইন প্রয়োজন';
       }
     }
+
     function buildAiContext() {
-  const inputEl = document.getElementById('ai-prompt-input');
-  const promptText = inputEl ? String(inputEl.value || '') : '';
+      const inputEl = document.getElementById('ai-prompt-input');
+      const promptText = inputEl ? String(inputEl.value || '') : '';
 
-  // বাংলা, ইংরেজি ও Banglish—সব ধরনের পড়াশোনা-সংক্রান্ত শব্দ ধরবে
- const needsStudySummary = /(পড়া|পড়লাম|পড়ছি|পড়বো|পড়ব|রুটিন|সাজেশন|পরামর্শ|রিপোর্ট|হিসাব|মাস|সপ্তাহ|দিন|আজ|গত|টার্গেট|অধ্যায়|বিষয়|কতক্ষণ|কেমন|অবস্থা|অগ্রগতি|দুর্বল|রিভিশন|p[o|a]r[a-z]*|rout[a-z]*|sugg[a-z]*|poram[a-z]*|rep[a-z]*|his[a-z]*|mas[a-z]*|month[a-z]*|sopt[a-z]*|week[a-z]*|din[a-z]*|day[a-z]*|aj[a-z]*|today|got[o|a]|last|targ[a-z]*|chapt[a-z]*|sub[a-z]*|bish[a-z]*|bis[a-z]*|koto|kotok[a-z]*|k+m+n+|kem[o|a]n+|obosth[a-z]*|prog[a-z]*|weak|durbol|pichi[a-z]*|rev[a-z]*|study|plan)/i.test(promptText);
+      // বাংলা, ইংরেজি ও Banglish—সব ধরনের পড়াশোনা-সংক্রান্ত শব্দ ধরবে
+      const needsStudySummary = /(পড়া|পড়লাম|পড়ছি|পড়বো|পড়ব|রুটিন|সাজেশন|পরামর্শ|রিপোর্ট|হিসাব|মাস|সপ্তাহ|দিন|আজ|গত|টার্গেট|অধ্যায়|বিষয়|কতক্ষণ|কেমন|অবস্থা|অগ্রগতি|দুর্বল|রিভিশন|p[o|a]r[a-z]*|rout[a-z]*|sugg[a-z]*|poram[a-z]*|rep[a-z]*|his[a-z]*|mas[a-z]*|month[a-z]*|sopt[a-z]*|week[a-z]*|din[a-z]*|day[a-z]*|aj[a-z]*|today|got[o|a]|last|targ[a-z]*|chapt[a-z]*|sub[a-z]*|bish[a-z]*|bis[a-z]*|koto|kotok[a-z]*|k+m+n+|kem[o|a]n+|obosth[a-z]*|prog[a-z]*|weak|durbol|pichi[a-z]*|rev[a-z]*|study|plan)/i.test(promptText);
 
-  const subjects = (state.config && Array.isArray(state.config.subjects)) ? state.config.subjects : [];
-  const subListText = subjects.map(s => `${s.id}:${s.name}`).join(', ');
+      const subjects = (state.config && Array.isArray(state.config.subjects)) ? state.config.subjects : [];
+      const subListText = subjects.map(s => `${s.id}:${s.name}`).join(', ');
 
-  if (!needsStudySummary) {
-    return `Subjects: [${subListText}]`;
-  }
+      if (!needsStudySummary) {
+        return `Subjects: [${subListText}]`;
+      }
 
-  const logs = Array.isArray(state.logs) ? state.logs : [];
-  const subMap = Object.fromEntries(subjects.map(s => [s.id, s.name]));
+      const logs = Array.isArray(state.logs) ? state.logs : [];
+      const subMap = Object.fromEntries(subjects.map(s => [s.id, s.name]));
 
-  const now = new Date();
-  const today = now.toISOString().slice(0, 10);
-  const month = today.slice(0, 7);
+      const now = new Date();
+      const today = now.toISOString().slice(0, 10);
+      const month = today.slice(0, 7);
 
-  // গত ৭ দিনের শুরুর তারিখ (আজসহ মোট ৭ দিন)
-  const sevenDaysAgoDate = new Date(now);
-  sevenDaysAgoDate.setDate(now.getDate() - 6);
-  const sevenDaysAgo = sevenDaysAgoDate.toISOString().slice(0, 10);
+      // গত ৭ দিনের শুরুর তারিখ (আজসহ মোট ৭ দিন)
+      const sevenDaysAgoDate = new Date(now);
+      sevenDaysAgoDate.setDate(now.getDate() - 6);
+      const sevenDaysAgo = sevenDaysAgoDate.toISOString().slice(0, 10);
 
-  const subStats = {};
-  subjects.forEach(s => {
-    subStats[s.name] = { today: 0, week7d: 0, month: 0, lastCh: '' };
-  });
+      const subStats = {};
+      subjects.forEach(s => {
+        subStats[s.name] = { today: 0, week7d: 0, month: 0, lastCh: '' };
+      });
 
-  let total7d = 0;
+      let total7d = 0;
 
-  logs.forEach(l => {
-    const d = String(l.date || l.createdAt || '').slice(0, 10);
-    const m = Number(l.minutes || l.mins || 0);
-    const name = subMap[l.subjectId] || l.subjectId || 'Other';
-    if (!subStats[name]) subStats[name] = { today: 0, week7d: 0, month: 0, lastCh: '' };
+      logs.forEach(l => {
+        const d = String(l.date || l.createdAt || '').slice(0, 10);
+        const m = Number(l.minutes || l.mins || 0);
+        const name = subMap[l.subjectId] || l.subjectId || 'Other';
+        if (!subStats[name]) subStats[name] = { today: 0, week7d: 0, month: 0, lastCh: '' };
 
-    if (d === today) subStats[name].today += m;
-    if (d >= sevenDaysAgo && d <= today) {
-      subStats[name].week7d += m;
-      total7d += m;
-    }
-    if (d.startsWith(month)) {
-      subStats[name].month += m;
-      if (l.chapter) subStats[name].lastCh = l.chapter;
-    }
-  });
+        if (d === today) subStats[name].today += m;
+        if (d >= sevenDaysAgo && d <= today) {
+          subStats[name].week7d += m;
+          total7d += m;
+        }
+        if (d.startsWith(month)) {
+          subStats[name].month += m;
+          if (l.chapter) subStats[name].lastCh = l.chapter;
+        }
+      });
 
-  const statsLines = Object.entries(subStats).map(([sub, st]) =>
-    `${sub}: আজ ${st.today}মি, গত৭দিন ${st.week7d}মি, মাস ${st.month}মি${st.lastCh ? ` (শেষ: ${st.lastCh})` : ''}`
-  );
+      const statsLines = Object.entries(subStats).map(([sub, st]) =>
+        `${sub}: আজ ${st.today}মি, গত৭দিন ${st.week7d}মি, মাস ${st.month}মি${st.lastCh ? ` (শেষ: ${st.lastCh})` : ''}`
+      );
 
-  return `Subjects: [${subListText}]\nDate: ${today} (Last 7d: ${sevenDaysAgo} to ${today}, Total 7d: ${total7d} mins)\nStudy Summary: ${statsLines.join(' | ')}`;
-}
-   
-async function askTrackerAi() {
-  if (!CLOUD.enabled || !CLOUD.token) {
-    showToast('আগে এডমিন লগইন করুন।', 'warning');
-    return;
-  }
-  const input = document.getElementById('ai-prompt-input');
-  const btn = document.getElementById('ai-send-btn');
-  const box = document.getElementById('ai-output-box');
-  const replyEl = document.getElementById('ai-reply-text');
-  const prompt = (input.value || '').trim();
-  if (!prompt) return;
-
-  btn.disabled = true;
-  btn.textContent = 'ভাবছে...';
-  box.classList.remove('hidden');
-  replyEl.textContent = 'উত্তর তৈরি হচ্ছে...';
-  dismissAiSuggestion();
-
-  try {
-    const res = await fetch(CLOUD_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'ask_ai',
-        token: CLOUD.token,
-        prompt: prompt,
-        context: buildAiContext()
-      })
-    });
-    const out = await res.json();
-    if (!out.ok) throw new Error(out.error || 'ai_failed');
-
-    replyEl.textContent = out.reply;
-    if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
-      window.MathJax.typesetPromise([replyEl]).catch(() => {});
+      return `Subjects: [${subListText}]\nDate: ${today} (Last 7d: ${sevenDaysAgo} to ${today}, Total 7d: ${total7d} mins)\nStudy Summary: ${statsLines.join(' | ')}`;
     }
 
-    if (out.suggestion && out.suggestion.type === 'add_study_log') {
-      const mins = Math.max(1, Math.min(720, parseInt(out.suggestion.minutes, 10) || 0));
-      const matchedSub =
-        (state.config.subjects || []).find(s => s.id === out.suggestion.subjectId) ||
-        (state.config.subjects || []).find(s =>
-          s.name.toLowerCase().includes(String(out.suggestion.subjectId || '').toLowerCase())
-        ) ||
-        (state.config.subjects && state.config.subjects[0]);
+    async function askTrackerAi() {
+      if (!CLOUD.enabled || !CLOUD.token) {
+        showToast('আগে এডমিন লগইন করুন।', 'warning');
+        return;
+      }
+      const input = document.getElementById('ai-prompt-input');
+      const btn = document.getElementById('ai-send-btn');
+      const box = document.getElementById('ai-output-box');
+      const replyEl = document.getElementById('ai-reply-text');
+      const prompt = (input.value || '').trim();
+      if (!prompt) return;
 
-      if (matchedSub && mins > 0) {
-        pendingAiSuggestion = {
-          subId: matchedSub.id,
-          subName: matchedSub.name,
-          mins: mins,
-          chapter: String(out.suggestion.chapter || '').trim(),
-          note: String(out.suggestion.note || '').trim()
-        };
-        document.getElementById('ai-suggestion-desc').textContent =
-          `প্রস্তাবিত লগ: ${matchedSub.name} — +${mins} মিনিট${pendingAiSuggestion.chapter ? ' (' + pendingAiSuggestion.chapter + ')' : ''}`;
-        document.getElementById('ai-suggestion-box').classList.remove('hidden');
+      btn.disabled = true;
+      btn.textContent = 'ভাবছে...';
+      box.classList.remove('hidden');
+      replyEl.textContent = 'উত্তর তৈরি হচ্ছে...';
+      dismissAiSuggestion();
+
+      try {
+        const res = await fetch(CLOUD_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'ask_ai',
+            token: CLOUD.token,
+            prompt: prompt,
+            context: buildAiContext()
+          })
+        });
+        const out = await res.json();
+        if (!out.ok) throw new Error(out.error || 'ai_failed');
+
+        replyEl.textContent = out.reply;
+        if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+          window.MathJax.typesetPromise([replyEl]).catch(() => {});
+        }
+
+        if (out.suggestion && out.suggestion.type === 'add_study_log') {
+          const mins = Math.max(1, Math.min(720, parseInt(out.suggestion.minutes, 10) || 0));
+          const matchedSub =
+            (state.config.subjects || []).find(s => s.id === out.suggestion.subjectId) ||
+            (state.config.subjects || []).find(s =>
+              s.name.toLowerCase().includes(String(out.suggestion.subjectId || '').toLowerCase())
+            ) ||
+            (state.config.subjects && state.config.subjects[0]);
+
+          if (matchedSub && mins > 0) {
+            pendingAiSuggestion = {
+              subId: matchedSub.id,
+              subName: matchedSub.name,
+              mins: mins,
+              chapter: String(out.suggestion.chapter || '').trim(),
+              note: String(out.suggestion.note || '').trim()
+            };
+            document.getElementById('ai-suggestion-desc').textContent =
+              `প্রস্তাবিত লগ: ${matchedSub.name} — +${mins} মিনিট${pendingAiSuggestion.chapter ? ' (' + pendingAiSuggestion.chapter + ')' : ''}`;
+            document.getElementById('ai-suggestion-box').classList.remove('hidden');
+          }
+        }
+
+        input.value = '';
+      } catch (e) {
+        const errMsg = String(e && e.message ? e.message : e);
+        if (errMsg.includes('429') || errMsg.toLowerCase().includes('quota') || errMsg.includes('লিমিট')) {
+          replyEl.textContent = 'ফ্রি ব্যবহারের লিমিট শেষ হয়ে গেছে। কিছুক্ষণ পর বা রিসেট হওয়ার পর আবার চেষ্টা করুন।';
+        } else {
+          replyEl.textContent = 'AI উত্তর আনতে সমস্যা হয়েছে (' + errMsg + ')।';
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'জিজ্ঞাসা করুন';
       }
     }
-
-    input.value = '';
-  } catch (e) {
-    const errMsg = String(e && e.message ? e.message : e);
-    if (errMsg.includes('429') || errMsg.toLowerCase().includes('quota') || errMsg.includes('লিমিট')) {
-      replyEl.textContent = 'ফ্রি ব্যবহারের লিমিট শেষ হয়ে গেছে। কিছুক্ষণ পর বা রিসেট হওয়ার পর আবার চেষ্টা করুন।';
-    } else {
-      replyEl.textContent = 'AI উত্তর আনতে সমস্যা হয়েছে (' + errMsg + ')।';
-    }
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'জিজ্ঞাসা করুন';
-  }
-}
 
     function applyAiSuggestion() {
       if (!pendingAiSuggestion) return;
@@ -3524,7 +3525,7 @@ async function askTrackerAi() {
       if (note) dayLog.subjects[subId].note = note;
       adjustSubjectMinutes(subId, mins);
       dismissAiSuggestion();
-      showToast('পড়ার লগ আপডেট ও Drive-এ সিঙ্ক হচ্ছে!', 'success');
+      showToast('পড়ার লগ আপডেট ও Drive-এ সিঙ্ক হচ্ছে!', 'success');
     }
 
     function dismissAiSuggestion() {
@@ -3547,6 +3548,7 @@ async function askTrackerAi() {
         btn.className = 'text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer';
         nav.append(el, btn);
       }
+      ensureUserNameButton();
       const bn = state.lang === 'bn';
       const map = {
         off: bn ? 'শুধু এই ডিভাইসে সংরক্ষিত' : 'Saved on this device only',
@@ -3555,7 +3557,7 @@ async function askTrackerAi() {
         saving: bn ? 'Drive-এ সংরক্ষণ হচ্ছে…' : 'Saving to Drive…',
         saved: bn ? 'Drive-এ সংরক্ষিত ✓' : 'Saved to Drive ✓',
         error: bn ? 'সংরক্ষণ ব্যর্থ — আবার চেষ্টা হবে' : 'Save failed — will retry',
-        badkey: bn ? 'ভুল পাসওয়ার্ড' : 'Wrong Password',
+        badkey: bn ? 'ভুল পাসওয়ার্ড' : 'Wrong Password',
         loadfail: bn ? 'Drive থেকে লোড ব্যর্থ (Drive-এর ডেটা অক্ষত আছে)' : 'Could not load from Drive (Drive data untouched)'
       };
       el.textContent = map[kind] || '';
@@ -3592,7 +3594,7 @@ async function askTrackerAi() {
       } finally { CLOUD.saving = false; }
     }
 
-        async function cloudLogin(silent) {
+    async function cloudLogin(silent) {
       if (!CLOUD_URL || CLOUD_URL.startsWith('PASTE')) { if (!silent) alert('CLOUD_URL সেট করা হয়নি / CLOUD_URL not set'); return; }
       setCloudStatus('loading');
       try {
@@ -3609,6 +3611,39 @@ async function askTrackerAi() {
           saveAdminToken(token, loginRes.expiresAt, resolvedUserId);
         }
 
+        CLOUD.token = token;
+        const loadRes = await cloudCall('load');
+        resolvedUserId = loadRes.userId || resolvedUserId || 'owner';
+        CLOUD.userId = resolvedUserId;
+        saveAdminToken(token, undefined, resolvedUserId);
+
+        const raw = loadRes.data;
+        CLOUD.enabled = true;
+
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.config && parsed.logs) {
+            parsed.selectedDate = getLocalTodayStr();
+            state = parsed;
+            __localSaveState();
+            renderAll();
+          }
+        }
+        CLOUD.loaded = true;
+        if (!raw) cloudScheduleSave(); else setCloudStatus('saved');
+
+        if (!silent && typeof promptUserNameIfMissing === 'function') {
+          promptUserNameIfMissing();
+        }
+      } catch (e) {
+        CLOUD.token = null;
+        CLOUD.userId = null;
+        CLOUD.enabled = false;
+        CLOUD.loaded = false;
+        if (e.message === 'unauthorized') clearAdminToken();
+        setCloudStatus(e.message === 'unauthorized' ? (silent ? 'off' : 'badkey') : 'loadfail');
+      }
+    }
         CLOUD.token = token;
         const loadRes = await cloudCall('load');
         resolvedUserId = loadRes.userId || resolvedUserId || 'owner';
