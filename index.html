@@ -3253,7 +3253,16 @@
       }
     }
 
+    function getCustomUserName() {
+      const custom = state && state.config && typeof state.config.displayName === 'string'
+        ? state.config.displayName.trim()
+        : '';
+      return custom;
+    }
+
     function formatActiveUserLabel(userId) {
+      const custom = getCustomUserName();
+      if (custom) return custom;
       if (!userId) return '';
       if (userId === 'owner') return state.lang === 'bn' ? 'এডমিন (owner)' : 'Admin (owner)';
       const m = /^friend_(\d+)$/i.exec(String(userId));
@@ -3261,6 +3270,34 @@
         return state.lang === 'bn' ? `বন্ধু ${toLocalizedNum(m[1])} (${userId})` : `Friend ${m[1]} (${userId})`;
       }
       return String(userId);
+    }
+
+    function setCustomUserName() {
+      const current = getCustomUserName() || formatActiveUserLabel(CLOUD.userId || getSavedUserId());
+      const nextName = prompt(
+        state.lang === 'bn'
+          ? 'আপনার ইউজারনেম / নাম লিখুন (যা অ্যাপে দেখানো হবে):'
+          : 'Enter your username / display name:',
+        current
+      );
+      if (nextName === null) return;
+      if (!state.config) state.config = {};
+      state.config.displayName = nextName.trim();
+      saveState();
+      if (typeof setCloudStatus === 'function') {
+        setCloudStatus(CLOUD.enabled ? 'saved' : 'off');
+      }
+      if (typeof renderAll === 'function') {
+        renderAll();
+      }
+      if (typeof showToast === 'function') {
+        showToast(
+          state.lang === 'bn'
+            ? (state.config.displayName ? `নাম "${state.config.displayName}" সেট হয়েছে!` : 'ডিফল্ট নাম চালু হয়েছে।')
+            : (state.config.displayName ? `Username set to "${state.config.displayName}"!` : 'Default name restored.'),
+          'success'
+        );
+      }
     }
 
     function saveAdminToken(token, expiresAt, userId) {
@@ -3302,9 +3339,9 @@
       return out;
     }
 
-    let pendingAiSuggestion = null;
-
-    function updateAiBadge() {
+      let pendingAiSuggestion = null;
+    
+      function updateAiBadge() {   
       const badge = document.getElementById('ai-auth-badge');
       if (!badge) return;
       const uid = CLOUD.userId || getSavedUserId();
