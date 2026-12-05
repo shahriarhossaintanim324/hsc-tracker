@@ -3222,7 +3222,7 @@
     // =========================================================
     const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbxj_fI_VlS1vJqjEK45zDfq0RhaO_9IYbQzjOFazCgX8AhtBL1Y7Zbca8TimQMHHz5zkQ/exec';
     const ADMIN_SESSION_STORAGE_KEY = 'hsc_admin_session_v1';
-    const CLOUD = { enabled: false, loaded: false, timer: null, saving: false, dirty: false, token: null };
+    const CLOUD = { enabled: false, loaded: false, timer: null, saving: false, dirty: false, token: null, userId: null };
 
     function getSavedAdminToken() {
       try {
@@ -3240,10 +3240,39 @@
       }
     }
 
-    function saveAdminToken(token, expiresAt) {
+    function getSavedUserId() {
       try {
+        const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.token) return null;
+        if (parsed.expiresAt && Date.now() > Number(parsed.expiresAt)) return null;
+        return parsed.userId || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function formatActiveUserLabel(userId) {
+      if (!userId) return '';
+      if (userId === 'owner') return state.lang === 'bn' ? 'এডমিন (owner)' : 'Admin (owner)';
+      const m = /^friend_(\d+)$/i.exec(String(userId));
+      if (m) {
+        return state.lang === 'bn' ? `বন্ধু ${toLocalizedNum(m[1])} (${userId})` : `Friend ${m[1]} (${userId})`;
+      }
+      return String(userId);
+    }
+
+    function saveAdminToken(token, expiresAt, userId) {
+      try {
+        let existingUserId = userId;
+        if (!existingUserId) {
+          const prevRaw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+          if (prevRaw) existingUserId = JSON.parse(prevRaw).userId || null;
+        }
         localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify({
           token: token,
+          userId: existingUserId || null,
           expiresAt: expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000)
         }));
       } catch (e) {}
@@ -3272,12 +3301,19 @@
       if (!out.ok) throw new Error(out.error || 'request_failed');
       return out;
     }
-      let pendingAiSuggestion = null;
+
+    let pendingAiSuggestion = null;
 
     function updateAiBadge() {
       const badge = document.getElementById('ai-auth-badge');
       if (!badge) return;
-      badge.textContent = CLOUD.enabled ? 'AI প্রস্তুত ✓' : 'এডমিন লগইন প্রয়োজন';
+      const uid = CLOUD.userId || getSavedUserId();
+      if (CLOUD.enabled) {
+        const label = formatActiveUserLabel(uid);
+        badge.textContent = label ? `AI প্রস্তুত ✓ · ${label}` : 'AI প্রস্তুত ✓';
+      } else {
+        badge.textContent = 'এডমিন লগইন প্রয়োজন';
+      }
     }
     function buildAiContext() {
   const inputEl = document.getElementById('ai-prompt-input');
