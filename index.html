@@ -3644,60 +3644,6 @@
         setCloudStatus(e.message === 'unauthorized' ? (silent ? 'off' : 'badkey') : 'loadfail');
       }
     }
-        CLOUD.token = token;
-        const loadRes = await cloudCall('load');
-        resolvedUserId = loadRes.userId || resolvedUserId || 'owner';
-        CLOUD.userId = resolvedUserId;
-        saveAdminToken(token, undefined, resolvedUserId);
-
-        const raw = loadRes.data;
-        CLOUD.enabled = true;
-
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.config && parsed.logs) {
-            parsed.selectedDate = getLocalTodayStr();
-            state = parsed;
-            __localSaveState();
-            renderAll();
-          }
-        }
-        CLOUD.loaded = true;
-        if (!raw) cloudScheduleSave(); else setCloudStatus('saved');
-
-        if (!silent && typeof promptUserNameIfMissing === 'function') {
-          promptUserNameIfMissing();
-        }
-      } catch (e) {
-        CLOUD.token = null;
-        CLOUD.userId = null;
-        CLOUD.enabled = false;
-        CLOUD.loaded = false;
-        if (e.message === 'unauthorized') clearAdminToken();
-        setCloudStatus(e.message === 'unauthorized' ? (silent ? 'off' : 'badkey') : 'loadfail');
-      }
-    }
-        CLOUD.token = token;
-        const loadRes = await cloudCall('load');
-        const raw = loadRes.data;
-        CLOUD.enabled = true;
-
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.config && parsed.logs) {
-            parsed.selectedDate = getLocalTodayStr();
-            state = parsed; __localSaveState();
-            renderAll();
-          }
-        }
-        CLOUD.loaded = true;
-        if (!raw) cloudScheduleSave(); else setCloudStatus('saved'); // first login: upload current data
-      } catch (e) {
-        CLOUD.token = null; CLOUD.enabled = false; CLOUD.loaded = false;
-        if (e.message === 'unauthorized') clearAdminToken();
-        setCloudStatus(e.message === 'unauthorized' ? (silent ? 'off' : 'badkey') : 'loadfail');
-      }
-    }
 
     async function cloudToggleLogin() {
       if (CLOUD.enabled) {
