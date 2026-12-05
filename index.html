@@ -3279,12 +3279,12 @@
       if (!badge) return;
       badge.textContent = CLOUD.enabled ? 'AI প্রস্তুত ✓' : 'এডমিন লগইন প্রয়োজন';
     }
-
-   function buildAiContext() {
+    function buildAiContext() {
   const inputEl = document.getElementById('ai-prompt-input');
   const promptText = inputEl ? String(inputEl.value || '') : '';
 
-  const needsStudySummary = /(পড়া|পড়লাম|রুটিন|সাজেশন|পরামর্শ|রিপোর্ট|হিসাব|মাস|সপ্তাহ|আজ|টার্গেট|অধ্যায়|কোন বিষয়|কতক্ষণ|study|plan|progress|suggest|weak|subject)/i.test(promptText);
+  // বাংলা, ইংরেজি ও Banglish—সব ধরনের পড়াশোনা-সংক্রান্ত শব্দ ধরবে
+ const needsStudySummary = /(পড়া|পড়লাম|পড়ছি|পড়বো|পড়ব|রুটিন|সাজেশন|পরামর্শ|রিপোর্ট|হিসাব|মাস|সপ্তাহ|দিন|আজ|গত|টার্গেট|অধ্যায়|বিষয়|কতক্ষণ|কেমন|অবস্থা|অগ্রগতি|দুর্বল|রিভিশন|p[o|a]r[a-z]*|rout[a-z]*|sugg[a-z]*|poram[a-z]*|rep[a-z]*|his[a-z]*|mas[a-z]*|month[a-z]*|sopt[a-z]*|week[a-z]*|din[a-z]*|day[a-z]*|aj[a-z]*|today|got[o|a]|last|targ[a-z]*|chapt[a-z]*|sub[a-z]*|bish[a-z]*|bis[a-z]*|koto|kotok[a-z]*|k+m+n+|kem[o|a]n+|obosth[a-z]*|prog[a-z]*|weak|durbol|pichi[a-z]*|rev[a-z]*|study|plan)/i.test(promptText);
 
   const subjects = (state.config && Array.isArray(state.config.subjects)) ? state.config.subjects : [];
   const subListText = subjects.map(s => `${s.id}:${s.name}`).join(', ');
@@ -3296,21 +3296,33 @@
   const logs = Array.isArray(state.logs) ? state.logs : [];
   const subMap = Object.fromEntries(subjects.map(s => [s.id, s.name]));
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
   const month = today.slice(0, 7);
-  const subStats = {};
 
+  // গত ৭ দিনের শুরুর তারিখ (আজসহ মোট ৭ দিন)
+  const sevenDaysAgoDate = new Date(now);
+  sevenDaysAgoDate.setDate(now.getDate() - 6);
+  const sevenDaysAgo = sevenDaysAgoDate.toISOString().slice(0, 10);
+
+  const subStats = {};
   subjects.forEach(s => {
-    subStats[s.name] = { today: 0, month: 0, lastCh: '' };
+    subStats[s.name] = { today: 0, week7d: 0, month: 0, lastCh: '' };
   });
+
+  let total7d = 0;
 
   logs.forEach(l => {
     const d = String(l.date || l.createdAt || '').slice(0, 10);
     const m = Number(l.minutes || l.mins || 0);
     const name = subMap[l.subjectId] || l.subjectId || 'Other';
-    if (!subStats[name]) subStats[name] = { today: 0, month: 0, lastCh: '' };
+    if (!subStats[name]) subStats[name] = { today: 0, week7d: 0, month: 0, lastCh: '' };
 
     if (d === today) subStats[name].today += m;
+    if (d >= sevenDaysAgo && d <= today) {
+      subStats[name].week7d += m;
+      total7d += m;
+    }
     if (d.startsWith(month)) {
       subStats[name].month += m;
       if (l.chapter) subStats[name].lastCh = l.chapter;
@@ -3318,12 +3330,12 @@
   });
 
   const statsLines = Object.entries(subStats).map(([sub, st]) =>
-    `${sub}: আজ ${st.today}মি, মাস ${st.month}মি${st.lastCh ? ` (শেষ: ${st.lastCh})` : ''}`
+    `${sub}: আজ ${st.today}মি, গত৭দিন ${st.week7d}মি, মাস ${st.month}মি${st.lastCh ? ` (শেষ: ${st.lastCh})` : ''}`
   );
 
-  return `Subjects: [${subListText}]\nDate: ${today}\nStudy Summary: ${statsLines.join(' | ')}`;
+  return `Subjects: [${subListText}]\nDate: ${today} (Last 7d: ${sevenDaysAgo} to ${today}, Total 7d: ${total7d} mins)\nStudy Summary: ${statsLines.join(' | ')}`;
 }
-
+   
 async function askTrackerAi() {
   if (!CLOUD.enabled || !CLOUD.token) {
     showToast('আগে এডমিন লগইন করুন।', 'warning');
