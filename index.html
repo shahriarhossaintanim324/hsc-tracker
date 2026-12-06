@@ -3215,7 +3215,7 @@
         </div>
         <p class="mt-4 text-xs text-slate-400 dark:text-slate-500">${escapeHtml(t.rvHow)}</p>`, ovAnimate);
     }
-   // =========================================================
+  // =========================================================
     // 12. DRIVE SYNC via fetch() — owner login (persistent token)
     // Visitors: app works locally. Owner: logs in once; token persists in localStorage.
     // =========================================================
@@ -3263,7 +3263,7 @@
       return getCustomUserName();
     }
 
-   function formatActiveUserLabel(userId) {
+    function formatActiveUserLabel(userId) {
       const custom = getCustomUserName();
       if (custom) return custom;
       if (!userId) return '';
@@ -3450,7 +3450,7 @@
 
     async function askTrackerAi() {
       if (!CLOUD.enabled || !CLOUD.token) {
-        showToast('আগে এডমিন লগইন করুন।', 'warning');
+        showSubscriptionModal({ mode: 'guest_portal' }, CLOUD.userId || getSavedUserId());
         return;
       }
       const input = document.getElementById('ai-prompt-input');
@@ -3602,6 +3602,12 @@
         .replace(/"/g, '"');
     }
 
+    function openLoginFromPortal_() {
+      const modal = document.getElementById('sub-paywall-modal');
+      if (modal) modal.remove();
+      cloudLogin(false);
+    }
+
     function showSubscriptionModal(access, userId) {
       let modal = document.getElementById('sub-paywall-modal');
       if (!modal) {
@@ -3612,12 +3618,15 @@
       }
 
       const displayName = resolveFriendlyDisplayName_();
-      const mode = (access && access.mode) || 'locked';
+      const mode = (access && access.mode) || 'guest_portal';
       const isTrialExp = mode === 'trial_expired';
       const isPaidExp = mode === 'paid_expired';
+      const isGuest = mode === 'guest_portal';
       const title = isTrialExp
         ? 'আপনার ফ্রি ট্রায়ালের মেয়াদ শেষ হয়েছে'
-        : (isPaidExp ? 'আপনার সাবস্ক্রিপশনের মেয়াদ শেষ হয়েছে' : 'ক্লাউড সিঙ্ক ও AI সুবিধা চালু করুন');
+        : (isPaidExp
+          ? 'আপনার সাবস্ক্রিপশনের মেয়াদ শেষ হয়েছে'
+          : (isGuest ? 'ক্লাউড সিঙ্ক ও AI সুবিধা (লোকাল ভার্সন ফ্রি)' : 'ক্লাউড সিঙ্ক ও AI সুবিধা চালু করুন'));
 
       const customNote = (access && access.customMsg)
         ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs mb-4 leading-relaxed">
@@ -3629,20 +3638,26 @@
         <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-6 text-slate-100 shadow-2xl">
           <div class="flex items-center justify-between mb-3">
             <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400">
-              ${displayName ? escapeSubHtml_(displayName) : 'সাবস্ক্রিপশন'}
+              ${displayName ? escapeSubHtml_(displayName) : (isGuest ? 'লোকাল ভার্সন ফ্রি' : 'সাবস্ক্রিপশন')}
             </span>
             <button type="button" onclick="document.getElementById('sub-paywall-modal').remove()"
               class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
           </div>
 
           <h3 class="text-lg font-bold text-white mb-1">${title}</h3>
-          <p class="text-xs text-slate-400 mb-4">
-            Google Drive অটো-সিঙ্ক এবং AI স্টাডি অ্যাসিস্ট্যান্ট ব্যবহার করতে নিচের নির্দেশনা অনুসরণ করুন।
+          <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+            ${isGuest
+              ? 'Cloud Sync ও AI ছাড়া অ্যাপের লোকাল ভার্সন সম্পূর্ণ ফ্রি। Drive সিঙ্ক বা AI চালু করতে নিচের নির্দেশনা অনুসরণ করুন অথবা পাসওয়ার্ড দিয়ে লগইন করুন।'
+              : 'Google Drive অটো-সিঙ্ক এবং AI স্টাডি অ্যাসিস্ট্যান্ট ব্যবহার করতে নিচের নির্দেশনা অনুসরণ করুন।'}
           </p>
 
           ${customNote}
 
           <div class="space-y-2.5 text-xs bg-slate-800/70 p-4 rounded-xl border border-slate-700/70 mb-4">
+            <div class="flex justify-between">
+              <span class="text-slate-400">লোকাল ভার্সন (Cloud & AI ছাড়া):</span>
+              <span class="font-bold text-emerald-400">সম্পূর্ণ ফ্রি</span>
+            </div>
             <div class="flex justify-between">
               <span class="text-slate-400">বিকাশ (Send Money):</span>
               <span class="font-bold text-pink-400 select-all">01988280435</span>
@@ -3654,18 +3669,22 @@
             <div class="pt-2 border-t border-slate-700 text-slate-300 leading-relaxed">
               <strong>নির্দেশনা:</strong><br>
               ১. উপরের বিকাশ নম্বরে Send Money করুন।<br>
-              ২. রেফারেন্সে আপনার নাম লিখুন।<br>
+              ২. রেফারেন্সে আপনার নাম${userId ? ' বা ID (' + escapeSubHtml_(userId) + ')' : ''} লিখুন।<br>
               ৩. পেমেন্টের স্ক্রিনশট ও আপনার নাম নিচের Facebook লিংকে পাঠান — ভেরিফাই হলেই অ্যাক্সেস চালু হয়ে যাবে।
             </div>
           </div>
 
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openLoginFromPortal_()"
+              class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">
+              পাসওয়ার্ড দিয়ে লগইন
+            </button>
             <a href="https://web.facebook.com/shahriarhossaintanim324" target="_blank" rel="noopener"
               class="flex-1 text-center py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">
               Facebook-এ মেসেজ দিন
             </a>
             <button type="button" onclick="document.getElementById('sub-paywall-modal').remove()"
-              class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer">
+              class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer">
               লোকাল মোডে থাকুন
             </button>
           </div>
@@ -3811,7 +3830,7 @@
           } catch (e) {}
         }
       } else {
-        cloudLogin(false);
+        showSubscriptionModal({ mode: 'guest_portal' }, null);
       }
     }
 
@@ -3823,7 +3842,11 @@
     window.addEventListener('DOMContentLoaded', () => {
       initApp();
       setCloudStatus('off');
-      if (getSavedAdminToken()) cloudLogin(true);
+      if (getSavedAdminToken()) {
+        cloudLogin(true);
+      } else {
+        showSubscriptionModal({ mode: 'guest_portal' }, null);
+      }
     });
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
