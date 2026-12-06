@@ -3263,7 +3263,7 @@
       return getCustomUserName();
     }
 
-    function formatActiveUserLabel(userId) {
+   function formatActiveUserLabel(userId) {
       const custom = getCustomUserName();
       if (custom) return custom;
       if (!userId) return '';
@@ -3271,8 +3271,7 @@
       if (userId === 'owner') return isBn ? 'এডমিন (owner)' : 'Admin (owner)';
       const m = /^friend_(\d+)$/i.exec(String(userId));
       if (m) {
-        const num = (typeof toLocalizedNum === 'function' && isBn) ? toLocalizedNum(m[1]) : m[1];
-        return isBn ? `বন্ধু ${num} (${userId})` : `Friend ${num} (${userId})`;
+        return `Guest${m[1]}`;
       }
       return String(userId);
     }
