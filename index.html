@@ -3472,7 +3472,11 @@
           })
         });
         const out = await res.json();
-        if (!out.ok) throw new Error(out.error || 'ai_failed');
+        if (!out.ok) {
+          const err = new Error(out.error || 'ai_failed');
+          if (out.access) err.access = out.access;
+          throw err;
+        }
 
         replyEl.textContent = out.reply;
         if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
@@ -3505,7 +3509,15 @@
         input.value = '';
       } catch (e) {
         const errMsg = String(e && e.message ? e.message : e);
-        if (errMsg.includes('429') || errMsg.toLowerCase().includes('quota') || errMsg.includes('লিমিট')) {
+        if (errMsg.includes('subscription_required')) {
+          CLOUD.enabled = false;
+          CLOUD.loaded = false;
+          setCloudStatus('off');
+          replyEl.textContent = 'AI ও ক্লাউড সিঙ্ক ব্যবহার করতে সাবস্ক্রিপশন প্রয়োজন।';
+          if (typeof showSubscriptionModal === 'function') {
+            showSubscriptionModal(e.access || { mode: 'locked' }, CLOUD.userId || getSavedUserId());
+          }
+        } else if (errMsg.includes('429') || errMsg.toLowerCase().includes('quota') || errMsg.includes('লিমিট')) {
           replyEl.textContent = 'ফ্রি ব্যবহারের লিমিট শেষ হয়ে গেছে। কিছুক্ষণ পর বা রিসেট হওয়ার পর আবার চেষ্টা করুন।';
         } else {
           replyEl.textContent = 'AI উত্তর আনতে সমস্যা হয়েছে (' + errMsg + ')।';
@@ -3575,6 +3587,110 @@
       setCloudStatus('pending');
       CLOUD.timer = setTimeout(cloudPush, 1500);
     }
+      function escapeSubHtml_(str) {
+      return String(str || '')
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
+    }
+
+    function showSubscriptionModal(access, userId) {
+      let modal = document.getElementById('sub-paywall-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'sub-paywall-modal';
+        modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4';
+        document.body.appendChild(modal);
+      }
+
+      const mode = (access && access.mode) || 'locked';
+      const isTrialExp = mode === 'trial_expired';
+      const isPaidExp = mode === 'paid_expired';
+      const title = isTrialExp
+        ? 'আপনার ফ্রি ট্রায়ালের মেয়াদ শেষ হয়েছে'
+        : (isPaidExp ? 'আপনার সাবস্ক্রিপশনের মেয়াদ শেষ হয়েছে' : 'ক্লাউড সিঙ্ক ও AI সুবিধা চালু করুন');
+
+      const customNote = (access && access.customMsg)
+        ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs mb-4 leading-relaxed">
+             <strong>এডমিনের বার্তা:</strong> ${escapeSubHtml_(access.customMsg)}
+           </div>`
+        : '';
+
+      modal.innerHTML = `
+        <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-6 text-slate-100 shadow-2xl">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400">
+              ID: ${escapeSubHtml_(userId || '')}
+            </span>
+            <button type="button" onclick="document.getElementById('sub-paywall-modal').remove()"
+              class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
+          </div>
+
+          <h3 class="text-lg font-bold text-white mb-1">${title}</h3>
+          <p class="text-xs text-slate-400 mb-4">
+            Google Drive অটো-সিঙ্ক এবং AI স্টাডি অ্যাসিস্ট্যান্ট ব্যবহার করতে নিচের নির্দেশনা অনুসরণ করুন।
+          </p>
+
+          ${customNote}
+
+          <div class="space-y-2.5 text-xs bg-slate-800/70 p-4 rounded-xl border border-slate-700/70 mb-4">
+            <div class="flex justify-between">
+              <span class="text-slate-400">বিকাশ (Send Money):</span>
+              <span class="font-bold text-pink-400 select-all">01988280435</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">সাবস্ক্রিপশন ফি:</span>
+              <span class="font-semibold text-emerald-400">১০০ টাকা / মাস</span>
+            </div>
+            <div class="pt-2 border-t border-slate-700 text-slate-300 leading-relaxed">
+              <strong>নির্দেশনা:</strong><br>
+              ১. উপরের বিকাশ নম্বরে Send Money করুন।<br>
+              ২. রেফারেন্সে আপনার ID (<strong>${escapeSubHtml_(userId || '')}</strong>) লিখুন।<br>
+              ৩. পেমেন্টের স্ক্রিনশট ও আপনার ID নিচের Facebook লিংকে পাঠান — ভেরিফাই হলেই অ্যাক্সেস চালু হয়ে যাবে।
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <a href="https://web.facebook.com/shahriarhossaintanim324" target="_blank" rel="noopener"
+              class="flex-1 text-center py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">
+              Facebook-এ মেসেজ দিন
+            </a>
+            <button type="button" onclick="document.getElementById('sub-paywall-modal').remove()"
+              class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer">
+              লোকাল মোডে থাকুন
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUserAccessNotice(access, userId) {
+      let banner = document.getElementById('user-access-notice');
+      if (!access || (!access.customMsg && access.mode !== 'trial')) {
+        if (banner) banner.remove();
+        return;
+      }
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'user-access-notice';
+        banner.className = 'mb-3 px-4 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-200 text-xs flex flex-wrap items-center justify-between gap-2';
+        const nav = document.getElementById('page-nav');
+        if (nav && nav.parentElement) {
+          nav.parentElement.insertBefore(banner, nav.nextSibling);
+        } else {
+          document.body.prepend(banner);
+        }
+      }
+      const parts = [];
+      if (access.mode === 'trial' && typeof access.daysLeft === 'number') {
+        parts.push(`ফ্রি ট্রায়াল চালু আছে: আর <strong>${access.daysLeft}</strong> দিন বাকি`);
+      }
+      if (access.customMsg) {
+        parts.push(`<strong>নোট (${escapeSubHtml_(userId || '')}):</strong> ${escapeSubHtml_(access.customMsg)}`);
+      }
+      banner.innerHTML = `<span>${parts.join(' · ')}</span>`;
+    }
 
     async function cloudPush() {
       if (CLOUD.saving) { CLOUD.timer = setTimeout(cloudPush, 1000); return; }
@@ -3589,6 +3705,12 @@
           setCloudStatus('off');
           return;
         }
+        if (e.message === 'subscription_required') {
+          CLOUD.enabled = false; CLOUD.loaded = false;
+          setCloudStatus('off');
+          showSubscriptionModal({ mode: 'locked' }, CLOUD.userId || getSavedUserId());
+          return;
+        }
         CLOUD.dirty = true; setCloudStatus('error');
         CLOUD.timer = setTimeout(cloudPush, 10000);
       } finally { CLOUD.saving = false; }
@@ -3600,6 +3722,7 @@
       try {
         let token = silent ? getSavedAdminToken() : null;
         let resolvedUserId = silent ? getSavedUserId() : null;
+        let loginAccess = null;
 
         if (!token) {
           if (silent) { setCloudStatus('off'); return; }
@@ -3608,6 +3731,7 @@
           const loginRes = await cloudCall('login', undefined, key);
           token = loginRes.token;
           resolvedUserId = loginRes.userId || null;
+          loginAccess = loginRes.access || null;
           saveAdminToken(token, loginRes.expiresAt, resolvedUserId);
         }
 
@@ -3616,6 +3740,19 @@
         resolvedUserId = loadRes.userId || resolvedUserId || 'owner';
         CLOUD.userId = resolvedUserId;
         saveAdminToken(token, undefined, resolvedUserId);
+
+        const access = loadRes.access || loginAccess || { allowed: true, mode: 'free', customMsg: '' };
+        renderUserAccessNotice(access, resolvedUserId);
+
+        if (access && access.allowed === false) {
+          CLOUD.enabled = false;
+          CLOUD.loaded = false;
+          setCloudStatus('off');
+          if (!silent) {
+            showSubscriptionModal(access, resolvedUserId);
+          }
+          return;
+        }
 
         const raw = loadRes.data;
         CLOUD.enabled = true;
@@ -3646,10 +3783,11 @@
     }
 
     async function cloudToggleLogin() {
-      if (CLOUD.enabled) {
-        const oldToken = CLOUD.token;
-        CLOUD.enabled = false; CLOUD.loaded = false; CLOUD.token = null;
+      if (CLOUD.enabled || CLOUD.token) {
+        const oldToken = CLOUD.token || getSavedAdminToken();
+        CLOUD.enabled = false; CLOUD.loaded = false; CLOUD.token = null; CLOUD.userId = null;
         clearAdminToken();
+        renderUserAccessNotice(null, null);
         setCloudStatus('off');
         if (oldToken) {
           try {
@@ -3680,6 +3818,7 @@
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
+    
   </script>
   <section id="seo-info" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 text-sm leading-relaxed text-slate-500 dark:text-slate-400 font-bangla">
     <h2 class="font-semibold text-slate-700 dark:text-slate-200 mb-1">HSC Life Countdown ও Academic Tracker</h2>
