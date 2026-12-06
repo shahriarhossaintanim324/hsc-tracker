@@ -3259,6 +3259,10 @@
       return custom;
     }
 
+    function resolveFriendlyDisplayName_() {
+      return getCustomUserName();
+    }
+
     function formatActiveUserLabel(userId) {
       const custom = getCustomUserName();
       if (custom) return custom;
@@ -3309,6 +3313,9 @@
       state.config.displayName = nextName.trim();
       if (typeof saveState === 'function') saveState();
       ensureUserNameButton();
+      if (typeof renderUserAccessNotice === 'function' && window.__lastAccessNotice) {
+        renderUserAccessNotice(window.__lastAccessNotice, CLOUD.userId || getSavedUserId());
+      }
       if (typeof setCloudStatus === 'function') {
         setCloudStatus(CLOUD.enabled ? 'saved' : 'off');
       }
@@ -3587,7 +3594,8 @@
       setCloudStatus('pending');
       CLOUD.timer = setTimeout(cloudPush, 1500);
     }
-      function escapeSubHtml_(str) {
+
+    function escapeSubHtml_(str) {
       return String(str || '')
         .replace(/&/g, '&')
         .replace(/</g, '<')
@@ -3604,6 +3612,7 @@
         document.body.appendChild(modal);
       }
 
+      const displayName = resolveFriendlyDisplayName_();
       const mode = (access && access.mode) || 'locked';
       const isTrialExp = mode === 'trial_expired';
       const isPaidExp = mode === 'paid_expired';
@@ -3613,7 +3622,7 @@
 
       const customNote = (access && access.customMsg)
         ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs mb-4 leading-relaxed">
-             <strong>এডমিনের বার্তা:</strong> ${escapeSubHtml_(access.customMsg)}
+             <strong>${displayName ? escapeSubHtml_(displayName) + '-এর জন্য বার্তা' : 'এডমিনের বার্তা'}:</strong> ${escapeSubHtml_(access.customMsg)}
            </div>`
         : '';
 
@@ -3621,7 +3630,7 @@
         <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-6 text-slate-100 shadow-2xl">
           <div class="flex items-center justify-between mb-3">
             <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400">
-              ID: ${escapeSubHtml_(userId || '')}
+              ${displayName ? escapeSubHtml_(displayName) : 'সাবস্ক্রিপশন'}
             </span>
             <button type="button" onclick="document.getElementById('sub-paywall-modal').remove()"
               class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
@@ -3646,8 +3655,8 @@
             <div class="pt-2 border-t border-slate-700 text-slate-300 leading-relaxed">
               <strong>নির্দেশনা:</strong><br>
               ১. উপরের বিকাশ নম্বরে Send Money করুন।<br>
-              ২. রেফারেন্সে আপনার ID (<strong>${escapeSubHtml_(userId || '')}</strong>) লিখুন।<br>
-              ৩. পেমেন্টের স্ক্রিনশট ও আপনার ID নিচের Facebook লিংকে পাঠান — ভেরিফাই হলেই অ্যাক্সেস চালু হয়ে যাবে।
+              ২. রেফারেন্সে আপনার নাম লিখুন।<br>
+              ৩. পেমেন্টের স্ক্রিনশট ও আপনার নাম নিচের Facebook লিংকে পাঠান — ভেরিফাই হলেই অ্যাক্সেস চালু হয়ে যাবে।
             </div>
           </div>
 
@@ -3666,6 +3675,7 @@
     }
 
     function renderUserAccessNotice(access, userId) {
+      window.__lastAccessNotice = access || null;
       let banner = document.getElementById('user-access-notice');
       if (!access || (!access.customMsg && access.mode !== 'trial')) {
         if (banner) banner.remove();
@@ -3682,12 +3692,14 @@
           document.body.prepend(banner);
         }
       }
+      const displayName = resolveFriendlyDisplayName_();
       const parts = [];
       if (access.mode === 'trial' && typeof access.daysLeft === 'number') {
         parts.push(`ফ্রি ট্রায়াল চালু আছে: আর <strong>${access.daysLeft}</strong> দিন বাকি`);
       }
       if (access.customMsg) {
-        parts.push(`<strong>নোট (${escapeSubHtml_(userId || '')}):</strong> ${escapeSubHtml_(access.customMsg)}`);
+        const noteLabel = displayName ? `নোট (${escapeSubHtml_(displayName)}):` : 'নোট:';
+        parts.push(`<strong>${noteLabel}</strong> ${escapeSubHtml_(access.customMsg)}`);
       }
       banner.innerHTML = `<span>${parts.join(' · ')}</span>`;
     }
@@ -3764,6 +3776,7 @@
             state = parsed;
             __localSaveState();
             renderAll();
+            renderUserAccessNotice(access, resolvedUserId);
           }
         }
         CLOUD.loaded = true;
